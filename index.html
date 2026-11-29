@@ -1,0 +1,423 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="Walk">
+<meta name="theme-color" content="#e6f5ee">
+<link rel="manifest" href="manifest.json">
+<link rel="apple-touch-icon" href="icon-180.png">
+<title>Walking Tracker</title>
+<style>
+:root{--bg:#e6f5ee;--card:#ffffff;--card2:#d9f0e5;--gold:#f29ab5;--lav:#b9a7e8;--txt:#33443d;--mut:#7a948a;--red:#f08a8a}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;background:var(--bg);color:var(--txt);font-family:-apple-system,BlinkMacSystemFont,"SF Pro Text",Roboto,sans-serif}
+body{min-height:100dvh;padding:calc(env(safe-area-inset-top) + 14px) 16px calc(env(safe-area-inset-bottom) + 28px);max-width:520px;margin:0 auto}
+h1{font-size:20px;margin:0}
+.top{display:flex;justify-content:space-between;align-items:center;margin-bottom:12px}
+.date{color:var(--mut);font-size:13px}
+.gear{background:none;border:0;color:var(--gold);font-size:22px;padding:4px 8px}
+.card{background:var(--card);border-radius:18px;padding:16px;margin-bottom:12px;box-shadow:0 2px 10px rgba(80,120,100,.10)}
+.ringwrap{display:flex;align-items:center;gap:16px}
+.ring{position:relative;width:118px;height:118px;flex:none}
+.ring svg{transform:rotate(-90deg)}
+.ring .c{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center}
+.ring .n{font-size:26px;font-weight:700;color:var(--gold)}
+.ring .s{font-size:11px;color:var(--mut)}
+.stats{display:grid;grid-template-columns:1fr 1fr;gap:10px;flex:1}
+.stat b{display:block;font-size:18px}
+.stat span{font-size:11px;color:var(--mut)}
+.week{display:flex;justify-content:space-between;align-items:flex-end;height:86px;margin-top:14px;gap:6px}
+.day{flex:1;text-align:center;font-size:10px;color:var(--mut)}
+.bar{background:var(--card2);border-radius:6px 6px 3px 3px;min-height:4px;margin:0 auto 4px;width:70%}
+.bar.on{background:var(--lav)}
+.day.today{color:var(--txt);font-weight:700}
+.btn{width:100%;border:0;border-radius:16px;padding:16px;font-size:17px;font-weight:700;background:var(--gold);color:#4a2a36}
+.btn.sec{background:var(--card2);color:var(--txt);font-weight:600;font-size:15px;padding:12px}
+.btn.red{background:var(--red);color:#fff}
+.row{display:flex;gap:10px}
+.live{text-align:center}
+.live .t{font-size:54px;font-weight:700;font-variant-numeric:tabular-nums;letter-spacing:1px}
+.live .m{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:10px 0 14px}
+.live .m b{display:block;font-size:20px}
+.live .m span{font-size:11px;color:var(--mut)}
+.gps{font-size:12px;color:var(--mut);margin-bottom:10px;min-height:16px}
+h2{font-size:14px;margin:4px 0 8px;color:var(--mut);font-weight:600;text-transform:uppercase;letter-spacing:.5px}
+.item{display:flex;justify-content:space-between;align-items:center;padding:10px 0;border-top:1px solid rgba(0,0,0,.07);font-size:14px}
+.item:first-of-type{border-top:0}
+.item small{display:block;color:var(--mut);font-size:12px}
+.del{background:none;border:0;color:var(--mut);font-size:20px;padding:4px 10px}
+.empty{color:var(--mut);font-size:13px;padding:6px 0}
+.note{font-size:11.5px;color:var(--mut);line-height:1.5;margin-top:6px}
+.sheet{position:fixed;inset:0;background:rgba(51,68,61,.35);display:none;align-items:flex-end;z-index:9}
+.sheet.show{display:flex}
+.sheet .in{background:var(--card);width:100%;max-width:520px;margin:0 auto;border-radius:20px 20px 0 0;padding:18px 16px calc(env(safe-area-inset-bottom) + 18px)}
+.sheet label{display:block;font-size:12px;color:var(--mut);margin:10px 0 4px}
+.sheet input{width:100%;padding:12px;border-radius:12px;border:0;background:var(--card2);color:var(--txt);font-size:16px}
+.toast{position:fixed;left:50%;bottom:calc(env(safe-area-inset-bottom) + 24px);transform:translateX(-50%) translateY(80px);background:var(--lav);color:#2f2750;padding:10px 18px;border-radius:20px;font-weight:600;font-size:14px;transition:transform .25s;z-index:20}
+.toast.show{transform:translateX(-50%) translateY(0)}
+.bpnow{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.bpnow .v{font-size:34px;font-weight:700;font-variant-numeric:tabular-nums}
+.bpnow .v small{font-size:13px;color:var(--mut);font-weight:500;margin-left:4px}
+.pill{display:inline-block;padding:5px 11px;border-radius:14px;font-size:12px;font-weight:700;color:#33443d}
+.sheet select{width:100%;padding:12px;border-radius:12px;border:0;background:var(--card2);color:var(--txt);font-size:16px}
+.hidden{display:none!important}
+</style>
+</head>
+<body>
+<div class="top">
+  <div><h1>🚶 Walking Tracker</h1><div class="date" id="date"></div></div>
+  <button class="gear" id="gearBtn" aria-label="Settings">⚙︎</button>
+</div>
+
+<div class="card">
+  <div class="ringwrap">
+    <div class="ring">
+      <svg width="118" height="118" viewBox="0 0 118 118">
+        <circle cx="59" cy="59" r="50" fill="none" stroke="#d9f0e5" stroke-width="11"/>
+        <circle id="arc" cx="59" cy="59" r="50" fill="none" stroke="#f29ab5" stroke-width="11" stroke-linecap="round" stroke-dasharray="314.16" stroke-dashoffset="314.16"/>
+      </svg>
+      <div class="c"><div class="n" id="wkMin">0</div><div class="s" id="wkGoal">of 150 min</div></div>
+    </div>
+    <div class="stats">
+      <div class="stat"><b id="wkKm">0.0</b><span>km this week</span></div>
+      <div class="stat"><b id="wkWalks">0</b><span>walks</span></div>
+      <div class="stat"><b id="wkSteps">0</b><span>≈ steps</span></div>
+      <div class="stat"><b id="streak">0</b><span>day streak</span></div>
+    </div>
+  </div>
+  <div class="week" id="week"></div>
+</div>
+
+<div class="card" id="idleCard">
+  <button class="btn" id="startBtn">Start walk</button>
+  <div class="row" style="margin-top:10px">
+    <button class="btn sec" id="manualBtn">+ Add manually</button>
+  </div>
+  <div class="note">GPS tracking works while the app stays open and the screen is on. If you lock the phone or switch apps, iPhone pauses GPS. Use "Add manually" for anything it missed.</div>
+</div>
+
+<div class="card live hidden" id="liveCard">
+  <div class="gps" id="gps">Getting GPS…</div>
+  <div class="t" id="timer">00:00</div>
+  <div class="m">
+    <div><b id="lDist">0.00</b><span>km</span></div>
+    <div><b id="lPace">--</b><span>min/km</span></div>
+    <div><b id="lSteps">0</b><span>≈ steps</span></div>
+  </div>
+  <div class="row">
+    <button class="btn sec" id="pauseBtn">Pause</button>
+    <button class="btn red" id="stopBtn">Finish</button>
+  </div>
+</div>
+
+<div class="card">
+  <h2>Blood pressure</h2>
+  <div id="bpLatest"></div>
+  <button class="btn sec" id="bpBtn" style="margin-top:12px">+ Add BP reading</button>
+  <div id="bpList" style="margin-top:6px"></div>
+</div>
+
+<div class="card">
+  <h2>History</h2>
+  <div id="hist"></div>
+</div>
+
+<div class="sheet" id="manualSheet"><div class="in">
+  <h1>Add a walk</h1>
+  <label>Minutes</label><input id="mMin" type="number" inputmode="decimal" min="1" placeholder="e.g. 30">
+  <label>Distance in km (optional)</label><input id="mKm" type="number" inputmode="decimal" min="0" step="0.01" placeholder="e.g. 2.5">
+  <label>Date</label><input id="mDate" type="date">
+  <div class="row" style="margin-top:14px">
+    <button class="btn sec" data-close="manualSheet">Cancel</button>
+    <button class="btn" id="mSave">Save</button>
+  </div>
+</div></div>
+
+<div class="sheet" id="bpSheet"><div class="in">
+  <h1>Blood pressure</h1>
+  <div class="row">
+    <div style="flex:1"><label>Systolic (top)</label><input id="bSys" type="number" inputmode="numeric" placeholder="120"></div>
+    <div style="flex:1"><label>Diastolic (bottom)</label><input id="bDia" type="number" inputmode="numeric" placeholder="80"></div>
+    <div style="flex:1"><label>Pulse (opt.)</label><input id="bPul" type="number" inputmode="numeric" placeholder="70"></div>
+  </div>
+  <label>When</label><input id="bWhen" type="datetime-local">
+  <label>Context</label>
+  <select id="bCtx"><option>Resting</option><option>Before walk</option><option>After walk</option></select>
+  <div class="note">Sit and rest 5 minutes first, arm at heart level. Categories follow the Malaysian hypertension guideline and are not a diagnosis.</div>
+  <div class="row" style="margin-top:14px">
+    <button class="btn sec" data-close="bpSheet">Cancel</button>
+    <button class="btn" id="bSave">Save</button>
+  </div>
+</div></div>
+
+<div class="sheet" id="setSheet"><div class="in">
+  <h1>Settings</h1>
+  <label>Weekly goal (minutes)</label><input id="sGoal" type="number" inputmode="numeric" min="10" placeholder="150">
+  <label>Step length (cm), used for the step estimate</label><input id="sStep" type="number" inputmode="numeric" min="30" max="120" placeholder="75">
+  <div class="note">Steps are an estimate from distance ÷ step length. This app cannot read your iPhone Health step count.</div>
+  <div class="row" style="margin-top:14px">
+    <button class="btn sec" data-close="setSheet">Cancel</button>
+    <button class="btn" id="sSave">Save</button>
+  </div>
+</div></div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+(function(){
+var $=function(s){return document.querySelector(s)};
+var store={
+  get:function(k,d){try{var v=localStorage.getItem(k);return v?JSON.parse(v):d}catch(e){return d}},
+  set:function(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}
+};
+var walks=store.get('walk_list',[]);
+var goal=store.get('walk_goal',150);
+var stepCm=store.get('walk_stepcm',75);
+var active=store.get('walk_active',null);
+var bps=store.get('walk_bp',[]);
+var watchId=null, tick=null, wake=null;
+
+function pad(n){return n<10?'0'+n:''+n}
+function dkey(d){return d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate())}
+function toast(m){var t=$('#toast');t.textContent=m;t.classList.add('show');setTimeout(function(){t.classList.remove('show')},2000)}
+function buzz(){try{navigator.vibrate&&navigator.vibrate(30)}catch(e){}}
+function steps(km){return Math.round(km*1000/(stepCm/100))}
+function fmtT(s){s=Math.max(0,Math.floor(s));var h=Math.floor(s/3600),m=Math.floor(s%3600/60),x=s%60;return (h?h+':'+pad(m):pad(m))+':'+pad(x)}
+function fmtPace(secs,km){if(km<0.05)return '--';var p=secs/60/km;if(p>60)return '--';var m=Math.floor(p),s=Math.round((p-m)*60);if(s===60){m++;s=0}return m+':'+pad(s)}
+
+function weekStart(d){var x=new Date(d.getFullYear(),d.getMonth(),d.getDate());var wd=(x.getDay()+6)%7;x.setDate(x.getDate()-wd);return x}
+
+function calc(){
+  var now=new Date(), ws=weekStart(now), days=[], i;
+  for(i=0;i<7;i++){var d=new Date(ws);d.setDate(ws.getDate()+i);days.push(dkey(d))}
+  var perDay={},km=0,mins=0,cnt=0,all={};
+  walks.forEach(function(w){
+    all[w.date]=(all[w.date]||0)+w.secs/60;
+    if(days.indexOf(w.date)>-1){perDay[w.date]=(perDay[w.date]||0)+w.secs/60;km+=w.km||0;mins+=w.secs/60;cnt++}
+  });
+  // streak: consecutive days with >=15 min, ending today (or yesterday if today empty)
+  var st=0,c=new Date(now);
+  if((all[dkey(c)]||0)<15)c.setDate(c.getDate()-1);
+  while((all[dkey(c)]||0)>=15){st++;c.setDate(c.getDate()-1)}
+  return {days:days,perDay:perDay,km:km,mins:mins,cnt:cnt,streak:st,today:dkey(now)};
+}
+
+function render(){
+  var now=new Date();
+  renderBP();
+  $('#date').textContent=now.toLocaleDateString('en-GB',{weekday:'long',day:'numeric',month:'long',year:'numeric'});
+  var c=calc();
+  var pct=Math.min(1,c.mins/goal);
+  $('#arc').setAttribute('stroke-dashoffset',(314.16*(1-pct)).toFixed(1));
+  $('#wkMin').textContent=Math.round(c.mins);
+  $('#wkGoal').textContent='of '+goal+' min';
+  $('#wkKm').textContent=c.km.toFixed(1);
+  $('#wkWalks').textContent=c.cnt;
+  $('#wkSteps').textContent=steps(c.km).toLocaleString();
+  $('#streak').textContent=c.streak;
+  var max=30,L=['M','T','W','T','F','S','S'];
+  c.days.forEach(function(k){max=Math.max(max,c.perDay[k]||0)});
+  $('#week').innerHTML=c.days.map(function(k,i){
+    var m=c.perDay[k]||0,h=Math.max(4,Math.round(m/max*60));
+    return '<div class="day'+(k===c.today?' today':'')+'"><div class="bar'+(m>=15?' on':'')+'" style="height:'+h+'px"></div>'+L[i]+'</div>';
+  }).join('');
+  var h=$('#hist');
+  if(!walks.length){h.innerHTML='<div class="empty">No walks yet. Tap Start walk.</div>';return}
+  h.innerHTML=walks.slice().sort(function(a,b){return b.t-a.t}).slice(0,40).map(function(w){
+    var d=new Date(w.date+'T00:00:00').toLocaleDateString('en-GB',{weekday:'short',day:'numeric',month:'short'});
+    var km=w.km?w.km.toFixed(2)+' km · ':'';
+    return '<div class="item"><div>'+d+'<small>'+km+Math.round(w.secs/60)+' min'+(w.km?' · '+fmtPace(w.secs,w.km)+' /km':'')+(w.src==='manual'?' · manual':'')+'</small></div><button class="del" data-id="'+w.id+'" aria-label="Delete">×</button></div>';
+  }).join('');
+}
+
+function saveWalks(){store.set('walk_list',walks)}
+
+/* ---------- live walk ---------- */
+function elapsed(){
+  if(!active)return 0;
+  var end=active.pauseAt||Date.now();
+  return (end-active.start-active.pausedMs)/1000;
+}
+function drawLive(){
+  if(!active)return;
+  var s=elapsed(),km=active.dist/1000;
+  $('#timer').textContent=fmtT(s);
+  $('#lDist').textContent=km.toFixed(2);
+  $('#lPace').textContent=fmtPace(s,km);
+  $('#lSteps').textContent=steps(km).toLocaleString();
+  $('#pauseBtn').textContent=active.pauseAt?'Resume':'Pause';
+}
+function hav(a,b){
+  var R=6371000,r=Math.PI/180,dLa=(b.lat-a.lat)*r,dLo=(b.lng-a.lng)*r;
+  var x=Math.sin(dLa/2)*Math.sin(dLa/2)+Math.cos(a.lat*r)*Math.cos(b.lat*r)*Math.sin(dLo/2)*Math.sin(dLo/2);
+  return 2*R*Math.asin(Math.sqrt(x));
+}
+function onPos(p){
+  if(!active)return;
+  var acc=p.coords.accuracy;
+  $('#gps').textContent=acc<=20?'GPS good (±'+Math.round(acc)+' m)':'GPS weak (±'+Math.round(acc)+' m)';
+  if(active.pauseAt||acc>35)return;
+  var pt={lat:p.coords.latitude,lng:p.coords.longitude,t:p.timestamp};
+  if(active.last){
+    var d=hav(active.last,pt),dt=(pt.t-active.last.t)/1000;
+    if(d<4)return; // ignore GPS jitter while standing
+    if(dt>0&&d/dt>6){active.last=pt;return} // implausible jump for walking
+    active.dist+=d;
+  }
+  active.last=pt;
+  store.set('walk_active',active);
+  drawLive();
+}
+function onErr(e){
+  $('#gps').textContent=e.code===1?'Location blocked. Allow it in Settings > Safari/app, or add the walk manually.':'GPS unavailable right now…';
+}
+function startWatch(){
+  if(!navigator.geolocation){$('#gps').textContent='No GPS on this device. Time only.';return}
+  try{watchId=navigator.geolocation.watchPosition(onPos,onErr,{enableHighAccuracy:true,maximumAge:2000,timeout:20000})}catch(e){}
+}
+function stopWatch(){if(watchId!==null){try{navigator.geolocation.clearWatch(watchId)}catch(e){}watchId=null}}
+function getWake(){
+  try{if(navigator.wakeLock&&active&&!active.pauseAt){navigator.wakeLock.request('screen').then(function(l){wake=l}).catch(function(){})}}catch(e){}
+}
+function relWake(){try{wake&&wake.release();wake=null}catch(e){}}
+function showLive(on){
+  $('#liveCard').classList.toggle('hidden',!on);
+  $('#idleCard').classList.toggle('hidden',on);
+}
+function resumeUI(){
+  showLive(true);drawLive();
+  clearInterval(tick);tick=setInterval(drawLive,1000);
+  if(!active.pauseAt){startWatch();getWake()}
+  else $('#gps').textContent='Paused';
+}
+$('#startBtn').onclick=function(){
+  buzz();
+  active={start:Date.now(),pausedMs:0,pauseAt:null,dist:0,last:null};
+  store.set('walk_active',active);
+  $('#gps').textContent='Getting GPS…';
+  resumeUI();
+};
+$('#pauseBtn').onclick=function(){
+  if(!active)return;buzz();
+  if(active.pauseAt){
+    active.pausedMs+=Date.now()-active.pauseAt;active.pauseAt=null;active.last=null;
+    $('#gps').textContent='Getting GPS…';startWatch();getWake();
+  }else{
+    active.pauseAt=Date.now();stopWatch();relWake();$('#gps').textContent='Paused';
+  }
+  store.set('walk_active',active);drawLive();
+};
+$('#stopBtn').onclick=function(){
+  if(!active)return;buzz();
+  var secs=Math.round(elapsed()),km=active.dist/1000,start=active.start;
+  stopWatch();relWake();clearInterval(tick);active=null;store.set('walk_active',null);
+  showLive(false);
+  if(secs<30){toast('Too short, not saved');render();return}
+  walks.push({id:start,t:start,date:dkey(new Date(start)),secs:secs,km:Math.round(km*1000)/1000,src:'gps'});
+  saveWalks();render();
+  toast('Saved: '+Math.round(secs/60)+' min'+(km>=0.05?', '+km.toFixed(2)+' km':''));
+};
+document.addEventListener('visibilitychange',function(){
+  if(document.visibilityState==='visible'&&active){
+    drawLive();
+    if(!active.pauseAt){getWake();if(watchId===null)startWatch()}
+  }
+});
+
+/* ---------- manual + settings ---------- */
+function openSheet(id){$('#'+id).classList.add('show')}
+function closeSheet(id){$('#'+id).classList.remove('show')}
+Array.prototype.forEach.call(document.querySelectorAll('[data-close]'),function(b){b.onclick=function(){closeSheet(b.getAttribute('data-close'))}});
+Array.prototype.forEach.call(document.querySelectorAll('.sheet'),function(s){s.addEventListener('click',function(e){if(e.target===s)s.classList.remove('show')})});
+
+$('#manualBtn').onclick=function(){
+  $('#mMin').value='';$('#mKm').value='';$('#mDate').value=dkey(new Date());
+  openSheet('manualSheet');
+};
+$('#mSave').onclick=function(){
+  var m=parseFloat($('#mMin').value),km=parseFloat($('#mKm').value)||0,d=$('#mDate').value;
+  if(!(m>0)||!d){toast('Enter minutes and date');return}
+  var id=Date.now();
+  walks.push({id:id,t:new Date(d+'T12:00:00').getTime(),date:d,secs:Math.round(m*60),km:km,src:'manual'});
+  saveWalks();closeSheet('manualSheet');render();buzz();toast('Walk added');
+};
+$('#gearBtn').onclick=function(){$('#sGoal').value=goal;$('#sStep').value=stepCm;openSheet('setSheet')};
+$('#sSave').onclick=function(){
+  var g=parseInt($('#sGoal').value,10),s=parseInt($('#sStep').value,10);
+  if(g>=10)goal=g;if(s>=30&&s<=120)stepCm=s;
+  store.set('walk_goal',goal);store.set('walk_stepcm',stepCm);
+  closeSheet('setSheet');render();toast('Saved');
+};
+$('#hist').addEventListener('click',function(e){
+  var b=e.target.closest('.del');if(!b)return;
+  if(!confirm('Delete this walk?'))return;
+  var id=parseInt(b.getAttribute('data-id'),10);
+  walks=walks.filter(function(w){return w.id!==id});
+  saveWalks();render();
+});
+
+/* ---------- blood pressure ---------- */
+function bpCat(s,d){
+  if(s<90||d<60)return {n:'Low',c:'#cbbdf0'};
+  if(s<130&&d<85)return {n:'Normal',c:'#a9e3c4'};
+  if(s<140&&d<90)return {n:'High-normal',c:'#f6e0a0'};
+  if(s<160&&d<100)return {n:'Grade 1',c:'#f8c4a0'};
+  if(s<180&&d<110)return {n:'Grade 2',c:'#f5a7a7'};
+  return {n:'Grade 3',c:'#ee8585'};
+}
+function fmtWhen(t){
+  var d=new Date(t);
+  return d.toLocaleDateString('en-GB',{day:'numeric',month:'short'})+', '+pad(d.getHours())+':'+pad(d.getMinutes());
+}
+function renderBP(){
+  var L=$('#bpLatest'),list=$('#bpList');
+  if(!bps.length){L.innerHTML='<div class="empty">No readings yet.</div>';list.innerHTML='';return}
+  var sorted=bps.slice().sort(function(a,b){return (b.t-a.t)||(b.id-a.id)});
+  var l=sorted[0],c=bpCat(l.sys,l.dia);
+  var wk=Date.now()-7*86400000,rec=sorted.filter(function(x){return x.t>=wk});
+  var avg='';
+  if(rec.length>=2){
+    var as=0,ad=0;rec.forEach(function(x){as+=x.sys;ad+=x.dia});
+    avg='<div class="note">7-day average: '+Math.round(as/rec.length)+'/'+Math.round(ad/rec.length)+' ('+rec.length+' readings)</div>';
+  }
+  var warn=(c.n==='Grade 3')?'<div class="note" style="color:#c0504d">Very high. Rest 5 minutes and measure again. If it stays this high, see a doctor.</div>':'';
+  L.innerHTML='<div class="bpnow"><div class="v">'+l.sys+'/'+l.dia+'<small>mmHg'+(l.pul?' · '+l.pul+' bpm':'')+'</small></div><span class="pill" style="background:'+c.c+'">'+c.n+'</span></div>'+
+    '<div class="note">'+fmtWhen(l.t)+' · '+l.ctx+' <button class="del" data-bp="'+l.id+'" aria-label="Delete" style="padding:0 6px;font-size:16px">×</button></div>'+avg+warn;
+  list.innerHTML=sorted.slice(1,9).map(function(x){
+    var k=bpCat(x.sys,x.dia);
+    return '<div class="item"><div>'+x.sys+'/'+x.dia+(x.pul?' · '+x.pul+' bpm':'')+'<small>'+fmtWhen(x.t)+' · '+x.ctx+' · '+k.n+'</small></div><button class="del" data-bp="'+x.id+'" aria-label="Delete">×</button></div>';
+  }).join('');
+}
+function nowLocal(){var d=new Date();return d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate())+'T'+pad(d.getHours())+':'+pad(d.getMinutes())}
+$('#bpBtn').onclick=function(){
+  $('#bSys').value='';$('#bDia').value='';$('#bPul').value='';$('#bWhen').value=nowLocal();$('#bCtx').value='Resting';
+  openSheet('bpSheet');
+};
+$('#bSave').onclick=function(){
+  var sy=parseInt($('#bSys').value,10),di=parseInt($('#bDia').value,10),pu=parseInt($('#bPul').value,10)||0,w=$('#bWhen').value;
+  if(!(sy>=60&&sy<=260)||!(di>=30&&di<=160)||di>=sy||!w){toast('Check the numbers');return}
+  var t=new Date(w).getTime();if(isNaN(t))t=Date.now();
+  bps.push({id:Date.now(),t:t,sys:sy,dia:di,pul:pu,ctx:$('#bCtx').value});
+  store.set('walk_bp',bps);closeSheet('bpSheet');renderBP();buzz();toast('Reading saved');
+};
+[$('#bpList'),$('#bpLatest')].forEach(function(el){el.addEventListener('click',function(e){
+  var b=e.target.closest('.del');if(!b)return;
+  if(!confirm('Delete this reading?'))return;
+  var id=parseInt(b.getAttribute('data-bp'),10);
+  bps=bps.filter(function(x){return x.id!==id});
+  store.set('walk_bp',bps);renderBP();
+})});
+
+/* ---------- init ---------- */
+render();
+if(active)resumeUI();
+setInterval(function(){if(!active)render()},60000);
+if('serviceWorker' in navigator){window.addEventListener('load',function(){navigator.serviceWorker.register('sw.js').catch(function(){})})}
+})();
+</script>
+</body>
+</html>
