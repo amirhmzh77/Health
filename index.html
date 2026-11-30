@@ -38,6 +38,7 @@ h1{font-size:20px;margin:0}
 .btn{width:100%;border:0;border-radius:16px;padding:16px;font-size:17px;font-weight:700;background:var(--gold);color:#4a2a36}
 .btn.sec{background:var(--card2);color:var(--txt);font-weight:600;font-size:15px;padding:12px}
 .btn.red{background:var(--red);color:#fff}
+.btn.lav{background:var(--lav);color:#2f2750}
 .row{display:flex;gap:10px}
 .live{text-align:center}
 .live .t{font-size:54px;font-weight:700;font-variant-numeric:tabular-nums;letter-spacing:1px}
@@ -94,9 +95,10 @@ h2{font-size:14px;margin:4px 0 8px;color:var(--mut);font-weight:600;text-transfo
 
 <div class="card" id="idleCard">
   <button class="btn" id="startBtn">Start walk</button>
+  <button class="btn lav" id="climbBtn" style="margin-top:10px">Start climb</button>
   <div class="row" style="margin-top:10px">
     <button class="btn sec" id="manualBtn">+ Add manually</button>
-    <button class="btn sec" id="stairBtn">+ Stairs</button>
+    <button class="btn sec" id="stairBtn">+ Stairs manually</button>
   </div>
   <div class="note">GPS tracking works while the app stays open and the screen is on. If you lock the phone or switch apps, iPhone pauses GPS. Use "Add manually" for anything it missed.</div>
 </div>
@@ -104,11 +106,12 @@ h2{font-size:14px;margin:4px 0 8px;color:var(--mut);font-weight:600;text-transfo
 <div class="card live hidden" id="liveCard">
   <div class="gps" id="gps">Getting GPS…</div>
   <div class="t" id="timer">00:00</div>
-  <div class="m">
+  <div class="m" id="lMetrics">
     <div><b id="lDist">0.00</b><span>km</span></div>
     <div><b id="lPace">--</b><span>min/km</span></div>
     <div><b id="lSteps">0</b><span>≈ steps</span></div>
   </div>
+  <div class="note hidden" id="climbInfo" style="font-size:16px;color:var(--txt);margin:8px 0 14px"></div>
   <div class="row">
     <button class="btn sec" id="pauseBtn">Pause</button>
     <button class="btn red" id="stopBtn">Finish</button>
@@ -269,6 +272,13 @@ function drawLive(){
   $('#lPace').textContent=fmtPace(s,km);
   $('#lSteps').textContent=steps(km).toLocaleString();
   $('#pauseBtn').textContent=active.pauseAt?'Resume':'Pause';
+  var cl=active.mode==='climb';
+  $('#lMetrics').classList.toggle('hidden',cl);
+  $('#climbInfo').classList.toggle('hidden',!cl);
+  if(cl){
+    $('#gps').textContent=active.pauseAt?'Paused':'Stair climb · counts as '+stairF+'× walking time';
+    $('#climbInfo').textContent='≈ '+(Math.round(s*stairF/6)/10)+' min of walking';
+  }
 }
 function hav(a,b){
   var R=6371000,r=Math.PI/180,dLa=(b.lat-a.lat)*r,dLo=(b.lng-a.lng)*r;
@@ -295,6 +305,7 @@ function onErr(e){
   $('#gps').textContent=e.code===1?'Location blocked. Allow it in Settings > Safari/app, or add the walk manually.':'GPS unavailable right now…';
 }
 function startWatch(){
+  if(active&&active.mode==='climb')return;
   if(!navigator.geolocation){$('#gps').textContent='No GPS on this device. Time only.';return}
   try{watchId=navigator.geolocation.watchPosition(onPos,onErr,{enableHighAccuracy:true,maximumAge:2000,timeout:20000})}catch(e){}
 }
@@ -320,6 +331,12 @@ $('#startBtn').onclick=function(){
   $('#gps').textContent='Getting GPS…';
   resumeUI();
 };
+$('#climbBtn').onclick=function(){
+  buzz();
+  active={mode:'climb',start:Date.now(),pausedMs:0,pauseAt:null,dist:0,last:null};
+  store.set('walk_active',active);
+  resumeUI();
+};
 $('#pauseBtn').onclick=function(){
   if(!active)return;buzz();
   if(active.pauseAt){
@@ -332,9 +349,16 @@ $('#pauseBtn').onclick=function(){
 };
 $('#stopBtn').onclick=function(){
   if(!active)return;buzz();
-  var secs=Math.round(elapsed()),km=active.dist/1000,start=active.start;
+  var secs=Math.round(elapsed()),km=active.dist/1000,start=active.start,mode=active.mode;
   stopWatch();relWake();clearInterval(tick);active=null;store.set('walk_active',null);
   showLive(false);
+  if(mode==='climb'){
+    if(secs<10){toast('Too short, not saved');render();return}
+    walks.push({id:start,t:start,date:dkey(new Date(start)),secs:Math.round(secs*stairF),stairSecs:secs,floors:0,km:0,src:'stairs'});
+    saveWalks();render();
+    toast('Climb saved: ≈ '+Math.round(secs*stairF/60)+' min walk');
+    return;
+  }
   if(secs<30){toast('Too short, not saved');render();return}
   walks.push({id:start,t:start,date:dkey(new Date(start)),secs:secs,km:Math.round(km*1000)/1000,src:'gps'});
   saveWalks();render();
