@@ -153,6 +153,17 @@ h2{font-size:14px;margin:4px 0 8px;color:var(--mut);font-weight:600;text-transfo
   </div>
 </div></div>
 
+<div class="sheet" id="floorSheet"><div class="in">
+  <h1>Climb done</h1>
+  <div class="note" id="flSum" style="font-size:15px;color:var(--txt)"></div>
+  <label>How many floors did you climb?</label>
+  <input id="flNum" type="number" inputmode="numeric" min="0" placeholder="e.g. 12">
+  <div class="row" style="margin-top:14px">
+    <button class="btn sec" id="flSkip">Skip</button>
+    <button class="btn" id="flSave">Save</button>
+  </div>
+</div></div>
+
 <div class="sheet" id="bpSheet"><div class="in">
   <h1>Blood pressure</h1>
   <div class="row">
@@ -337,6 +348,18 @@ $('#climbBtn').onclick=function(){
   store.set('walk_active',active);
   resumeUI();
 };
+function finishClimb(fl){
+  if(!active)return;
+  var secs=Math.round(elapsed()),start=active.start;
+  clearInterval(tick);relWake();active=null;store.set('walk_active',null);
+  closeSheet('floorSheet');showLive(false);
+  if(secs<10){toast('Too short, not saved');render();return}
+  walks.push({id:start,t:start,date:dkey(new Date(start)),secs:Math.round(secs*stairF),stairSecs:secs,floors:fl||0,km:0,src:'stairs'});
+  saveWalks();render();buzz();
+  toast('Climb saved: ≈ '+Math.round(secs*stairF/60)+' min walk');
+}
+$('#flSave').onclick=function(){finishClimb(parseInt($('#flNum').value,10)||0)};
+$('#flSkip').onclick=function(){finishClimb(0)};
 $('#pauseBtn').onclick=function(){
   if(!active)return;buzz();
   if(active.pauseAt){
@@ -349,16 +372,18 @@ $('#pauseBtn').onclick=function(){
 };
 $('#stopBtn').onclick=function(){
   if(!active)return;buzz();
+  if(active.mode==='climb'){
+    if(!active.pauseAt){active.pauseAt=Date.now();store.set('walk_active',active)}
+    relWake();drawLive();
+    var cs=Math.round(elapsed());
+    $('#flSum').textContent=(Math.round(cs/6)/10)+' min climbing ≈ '+(Math.round(cs*stairF/6)/10)+' min of walking';
+    $('#flNum').value='';
+    openSheet('floorSheet');
+    return;
+  }
   var secs=Math.round(elapsed()),km=active.dist/1000,start=active.start,mode=active.mode;
   stopWatch();relWake();clearInterval(tick);active=null;store.set('walk_active',null);
   showLive(false);
-  if(mode==='climb'){
-    if(secs<10){toast('Too short, not saved');render();return}
-    walks.push({id:start,t:start,date:dkey(new Date(start)),secs:Math.round(secs*stairF),stairSecs:secs,floors:0,km:0,src:'stairs'});
-    saveWalks();render();
-    toast('Climb saved: ≈ '+Math.round(secs*stairF/60)+' min walk');
-    return;
-  }
   if(secs<30){toast('Too short, not saved');render();return}
   walks.push({id:start,t:start,date:dkey(new Date(start)),secs:secs,km:Math.round(km*1000)/1000,src:'gps'});
   saveWalks();render();
@@ -423,7 +448,7 @@ $('#stSave').onclick=function(){
   var c=stairClimbSecs(),d=$('#stDate').value,f=parseInt($('#stFl').value,10)||0;
   if(!c||!d){toast('Enter minutes or floors');return}
   var id=Date.now();
-  walks.push({id:id,t:new Date(d+'T12:00:00').getTime()+1,date:d,secs:Math.round(c*stairF),stairSecs:c,floors:(parseFloat($('#stMin').value)>0?0:f),km:0,src:'stairs'});
+  walks.push({id:id,t:new Date(d+'T12:00:00').getTime()+1,date:d,secs:Math.round(c*stairF),stairSecs:c,floors:f,km:0,src:'stairs'});
   saveWalks();closeSheet('stairSheet');render();buzz();toast('Stairs added: ≈ '+Math.round(c*stairF/60)+' min walk');
 };
 
